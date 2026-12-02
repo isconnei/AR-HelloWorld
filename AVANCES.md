@@ -43,13 +43,13 @@
 - Llegada: el pájaro llega volando desde un lado y saluda. Despedida: aletazo y se aleja volando hacia un lado y hacia arriba; a los 2,6 s desaparece.
 - Mientras estás fuera, un aviso abajo dice dónde está el pájaro y cuánto falta ("Te faltan unos 230 m para llegar"); sin GPS, "Buscando tu ubicación…".
 - La ubicación solo se usa en el teléfono: no se envía a ningún sitio.
-- Modo `?debug=1`: el panel muestra el punto, la distancia, la precisión y el estado de la geocerca. Botones nuevos: **Simular dentro** (alterna), **Fijar punto aquí** (guarda tu posición actual como punto de prueba con radio de 30 m, **solo en este teléfono**, sin escribir coordenadas en el repo) y **Quitar punto** (vuelve a los puntos de la instancia). También se puede pasar un punto por URL: `?lat=…&lon=…&r=…`.
+- Modo `?debug=1`: el panel muestra el punto, la distancia, la precisión y el estado de la geocerca. Botones nuevos: **Simular dentro** (alterna), **Fijar punto aquí** (pide una lectura nueva del GPS y la guarda como punto de prueba, **solo en este teléfono**, sin escribir coordenadas en el repo y sin recargar; el radio es de 30 m o la precisión del GPS si es peor, hasta 100 m) y **Quitar punto** (vuelve a los puntos de la instancia). También se puede pasar un punto por URL: `?lat=…&lon=…&r=…`.
 
 ## Cómo probar (paso 4)
 1. Recarga `https://<IP-del-Mac>:5173/?debug=1` en el iPhone y toca "Comenzar".
 2. Como el punto provisional está lejos, el pájaro **no** aparece y abajo se ve "Martín está en Parque Urbano El Bosque · Te faltan unos … para llegar".
 3. **Simular dentro** → llega volando; volver a tocarlo → se despide y se va.
-4. En casa, toca **Fijar punto aquí** (la página se recarga): el pájaro aparece porque estás en el centro del punto.
+4. En casa, toca **Fijar punto aquí**: el botón dice "Buscando GPS…" y luego "Fijado · r 30 m", y el pájaro llega porque estás en el centro del punto.
 5. Aléjate caminando: a unos 45 m del punto (más 8 s) se despide; al volver, a unos 30–45 m según la precisión, vuelve a llegar.
 6. Al terminar, **Quitar punto**.
 
@@ -103,3 +103,4 @@
 - 2026-11-27 · Isaías: paso 3 probado en iPhone SE — OK.
 - 2026-11-27 · Claude Code: paso 4 (JSON de instancia, geocerca con histéresis, llegada y despedida, aviso de distancia, herramientas de debug).
 - 2026-11-27 · Claude Code: flujo de GitHub Actions para publicar en GitHub Pages (decisión de Isaías).
+- 2026-12-01 · Isaías: "Fijar punto aquí" no funcionaba en Android. Claude Code: ahora pide una lectura nueva del GPS, ajusta el radio a la precisión, no recarga la página y avisa en el propio botón (sin `alert()`).

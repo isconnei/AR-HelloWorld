@@ -98,7 +98,8 @@ export class Geofence {
     this.emitIfChanged(before);
   }
 
-  private handlePosition(position: GeolocationPosition): void {
+  /** Procesa una lectura de GPS (la de watchPosition, o una pedida aparte). */
+  handlePosition(position: GeolocationPosition): void {
     this.lastError = null;
     this.evaluate(position.coords.latitude, position.coords.longitude, position.coords.accuracy);
   }

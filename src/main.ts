@@ -3,7 +3,14 @@ import { ProceduralKingfisher } from './avatar/ProceduralKingfisher';
 import { config, params } from './config';
 import { FlightFollower } from './flight';
 import { Geofence, formatDistance, type FenceState } from './geofence';
-import { applyPointOverride, clearPointOverride, loadInstance, savePointOverride, type InstanceConfig } from './instance';
+import {
+  applyPointOverride,
+  clearPointOverride,
+  loadInstance,
+  savePointOverride,
+  type GeoPoint,
+  type InstanceConfig,
+} from './instance';
 import { DeviceOrientationTracker } from './orientation';
 import {
   PermissionError,
@@ -122,8 +129,15 @@ function startAr(instance: InstanceConfig): void {
   });
 
   // Geocerca: un punto de prueba local (URL o botón del modo debug) reemplaza a los de la instancia.
-  const override = applyPointOverride(instance, params);
+  let override = applyPointOverride(instance, params);
   const geofence = new Geofence(override ? [override] : instance.points);
+  /** Cambia el punto de prueba sin recargar la página (botones del modo debug). */
+  function setOverride(point: GeoPoint | null, fix?: GeolocationPosition): void {
+    override = point;
+    geofence.setPoints(point ? [point] : instance.points);
+    if (fix) geofence.handlePosition(fix);
+    updateNotice();
+  }
 
   /** Lo que la geocerca pide: que el pájaro esté presente o no. */
   let wantPresent = false;
@@ -191,13 +205,18 @@ function startAr(instance: InstanceConfig): void {
   if (config.debug) {
     document.body.classList.add('debug');
     debugPanel.classList.remove('hidden');
-    ar.onFrame((dt) => updateDebug(dt, geofence, override !== null, () => presence));
-    setupDebugActions(bird, geofence, instance.id);
+    ar.onFrame((dt) => updateDebug(dt, geofence, () => override !== null, () => presence));
+    setupDebugActions(bird, geofence, instance.id, setOverride);
   }
 }
 
 /** Botones para probar sin moverse ni chatear (solo con ?debug=1). */
-function setupDebugActions(bird: ProceduralKingfisher, geofence: Geofence, instanceId: string): void {
+function setupDebugActions(
+  bird: ProceduralKingfisher,
+  geofence: Geofence,
+  instanceId: string,
+  setOverride: (point: GeoPoint | null, fix?: GeolocationPosition) => void,
+): void {
   const panel = document.getElementById('debug-actions')!;
   panel.classList.remove('hidden');
   panel.addEventListener('click', (event) => {
@@ -219,28 +238,68 @@ function setupDebugActions(bird: ProceduralKingfisher, geofence: Geofence, insta
         geofence.setSimulated(!geofence.isSimulated);
         button.classList.toggle('active', geofence.isSimulated);
         break;
-      case 'pin': {
-        const last = geofence.last;
-        if (!last) {
-          alert('Todavía no hay lectura de GPS. Espera unos segundos.');
-          return;
-        }
-        // Se guarda solo en este teléfono.
-        savePointOverride(instanceId, { id: 'local', name: 'Punto de prueba', lat: last.lat, lon: last.lon, radius: 30 });
-        window.location.reload();
+      case 'pin':
+        void pinHere(button, geofence, instanceId, setOverride);
         break;
-      }
       case 'unpin':
         clearPointOverride(instanceId);
-        window.location.reload();
+        setOverride(null);
+        flash(button, 'Punto quitado');
         break;
     }
   });
 }
 
+/**
+ * "Fijar punto aquí": pide una lectura de GPS nueva y la guarda como punto de prueba (solo en este
+ * teléfono). Sin recargar la página y sin alert(), que algunos navegadores de Android bloquean.
+ * El radio crece con la imprecisión del GPS (30–100 m): en Android la primera lectura suele venir
+ * de la red (±100 m o más) y, con un radio fijo de 30 m, la siguiente lectura caía fuera.
+ */
+async function pinHere(
+  button: HTMLButtonElement,
+  geofence: Geofence,
+  instanceId: string,
+  setOverride: (point: GeoPoint | null, fix?: GeolocationPosition) => void,
+): Promise<void> {
+  if (button.disabled) return;
+  button.dataset.label ??= button.textContent ?? '';
+  button.disabled = true;
+  button.textContent = 'Buscando GPS…';
+  let fix: GeolocationPosition | null = null;
+  try {
+    fix = await new Promise<GeolocationPosition>((resolve, reject) =>
+      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }),
+    );
+  } catch (error) {
+    console.warn('[fijar punto]', error);
+  }
+  const lat = fix?.coords.latitude ?? geofence.last?.lat;
+  const lon = fix?.coords.longitude ?? geofence.last?.lon;
+  const accuracy = fix?.coords.accuracy ?? geofence.last?.accuracy ?? 30;
+  button.disabled = false;
+  if (lat === undefined || lon === undefined) {
+    flash(button, 'Sin GPS, reintenta');
+    return;
+  }
+  const radius = Math.round(Math.min(100, Math.max(30, accuracy)));
+  const point: GeoPoint = { id: 'local', name: 'Punto de prueba', lat, lon, radius };
+  savePointOverride(instanceId, point); // se guarda solo en este teléfono
+  setOverride(point, fix ?? undefined);
+  flash(button, `Fijado · r ${radius} m`);
+}
+
+/** Muestra un texto breve en el botón y luego vuelve al original. */
+function flash(button: HTMLButtonElement, text: string): void {
+  const original = button.dataset.label ?? button.textContent ?? '';
+  button.dataset.label = original;
+  button.textContent = text;
+  window.setTimeout(() => (button.textContent = original), 2500);
+}
+
 let debugTimer = 0;
 let orientationRate = 0;
-function updateDebug(dt: number, geofence: Geofence, localPoint: boolean, presence: () => string): void {
+function updateDebug(dt: number, geofence: Geofence, localPoint: () => boolean, presence: () => string): void {
   debugTimer += dt;
   if (debugTimer < 0.5 || !arScene) return;
   orientationRate = Math.round(orientation.takeEventCount() / debugTimer);
@@ -255,7 +314,7 @@ function updateDebug(dt: number, geofence: Geofence, localPoint: boolean, presen
       ? `Giroscopio ${orientationRate}/s · α ${alpha.toFixed(0)}° β ${beta.toFixed(0)}° γ ${gamma.toFixed(0)}°`
       : 'Giroscopio: sin datos todavía',
     reading
-      ? `Punto: ${reading.point.name}${localPoint ? ' (local)' : ''}${reading.point.pending ? ' (provisional)' : ''} · r ${reading.point.radius} m`
+      ? `Punto: ${reading.point.name}${localPoint() ? ' (local)' : ''}${reading.point.pending ? ' (provisional)' : ''} · r ${reading.point.radius} m`
       : 'Punto: esperando GPS',
     reading
       ? `Distancia ${formatDistance(reading.distance)} · precisión ±${Math.round(reading.accuracy)} m`
