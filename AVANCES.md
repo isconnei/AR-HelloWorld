@@ -5,17 +5,27 @@
 >
 > Código: rama `feature/webar` de github.com/isconnei/AR-HelloWorld (historial propio, independiente de la app Unity de `main` y `feature/talking-avatar`). Carpeta local en el Mac: `~/avatares-webar`.
 
+## Actualización del 02-dic-2026 (vigente)
+Resumen de los cambios de alcance (detalle en `CLAUDE.md`):
+1. **Lugar:** el demo se construye y prueba en un punto de prueba en la casa de Isaías, con el martín pescador procedural. Desde enero se parametriza para el Parque Urbano El Bosque o el Humedal Angachilla. **Hito T09** (semana del 28-dic): el pájaro aparece en el punto de prueba en casa desde un link/QR.
+2. **Sin base de datos en el piloto:** configuración en `public/instances/<id>.json`, con `schemaVersion`, ids estables y campos planos para migrar después a PostgreSQL/PostGIS.
+3. **Privacidad:** nunca subir ni publicar coordenadas de la casa. Modo `/?i=demo&setup=1` con botón "Fijar punto aquí" (solo localStorage). La instancia `demo` publicada no trae coordenadas. Archivos locales: `public/instances/*.local.json` (en `.gitignore`).
+4. **Conversación:** el MVP usa el guion. La IA es un extra por instancia: `/api/chat` en Azure llama a Claude Haiku 5.5, con clave en variable de entorno, límite por IP, máximo de turnos y sin guardar conversaciones. Una instancia sin IA es 100 % estática.
+5. **Métricas anónimas** en Application Insights: sesión iniciada, pájaro apareció, número de turnos, conversación completada. Sin IP, sin ubicación, sin texto.
+6. **Hosting:** Azure Static Web Apps, plan gratuito.
+7. **IDs de la Gantt** en commits y entregables (ej. `T07: geocerca con watchPosition`, `T07_prototipo-webar_v1.zip`). Pasos 1–4 = T07, paso 5 = T10, paso 6 = T06, paso 7 = T19.
+
 ## Estado de los pasos
 
 | Paso | Qué | Estado |
 |---|---|---|
-| 1 | Esqueleto: Vite + TS + three.js, HTTPS local, pantalla de inicio con permisos, cámara de fondo | **Hecho y probado** en iPhone SE (Safari): cámara a pantalla completa, 3 permisos ok, 60 FPS |
-| 2 | Orientación: cubo de prueba fijo en el mundo con el giroscopio | **Hecho y probado** en iPhone SE: el cubo se queda en su sitio |
-| 3 | Pájaro procedural + seguimiento en vuelo | **Hecho y probado** en iPhone SE |
-| 4 | Geocerca con JSON de instancia y modo debug | Hecho, **pendiente de probar en el iPhone** (lógica probada con lecturas simuladas) |
-| 5 | Chat con guion (sin IA) | Pendiente |
-| 6 | Proxy en Azure Functions + Claude, con guion de respaldo | Pendiente |
-| 7 | PWA, despliegue en Azure Static Web Apps y QR | Pendiente |
+| 1 · T07 | Esqueleto: Vite + TS + three.js, HTTPS local, pantalla de inicio con permisos, cámara de fondo | **Hecho y probado** en iPhone SE (Safari): cámara a pantalla completa, 3 permisos ok, 60 FPS |
+| 2 · T07 | Orientación: cubo de prueba fijo en el mundo con el giroscopio | **Hecho y probado** en iPhone SE: el cubo se queda en su sitio |
+| 3 · T07 | Pájaro procedural + seguimiento en vuelo | **Hecho y probado** en iPhone SE |
+| 4 · T07 | Geocerca con JSON de instancia y modo debug | Hecho, **pendiente de probar en el iPhone** (lógica probada con lecturas simuladas). Falta ajustarlo a la actualización del 02-dic: instancia `demo` sin coordenadas, modo `?setup=1` y `schemaVersion` en el JSON |
+| 5 · T10 | Chat con guion (sin IA) | Pendiente |
+| 6 · T06 | Proxy en Azure Functions + Claude Haiku 5.5 (solo instancias con IA), guion de respaldo y métricas anónimas | Pendiente |
+| 7 · T19 | PWA, despliegue en Azure Static Web Apps (plan gratuito) y QR | Pendiente |
 
 ## Paso 1 — qué hay
 - `npm run dev` levanta Vite con HTTPS (certificado autofirmado de `@vitejs/plugin-basic-ssl`) y `--host`, para abrirlo desde el iPhone en la misma red.
@@ -26,7 +36,8 @@
 - Línea de privacidad en la pantalla de inicio. La ubicación solo se lee en el teléfono.
 
 ## Publicación de prueba en GitHub Pages
-- Decisión (Isaías, 2026-11-27): publicar la app web en **GitHub Pages** para probar con un link HTTPS real, sin el Mac ni el aviso de certificado. Azure Static Web Apps (brief) queda pendiente para el paso 6/7: Pages solo sirve archivos estáticos, así que el proxy `/api/chat` tendrá que vivir en otro servicio.
+- Decisión (Isaías, 2026-11-27): publicar la app web en **GitHub Pages** para probar con un link HTTPS real, sin el Mac ni el aviso de certificado.
+- Desde el 02-dic el hosting del proyecto es **Azure Static Web Apps (plan gratuito)**. GitHub Pages queda solo como entorno de prueba mientras tanto (por ejemplo, para el hito T09 si Azure aún no está listo). Cuando el sitio esté en Azure, se puede desactivar.
 - `.github/workflows/pages.yml`: con cada push a `feature/webar`, GitHub Actions compila (`npm run build -- --base /<repo>/`) y publica `dist/` en `https://isconnei.github.io/AR-HelloWorld/`. También se puede lanzar a mano desde la pestaña Actions ("Run workflow").
 - Requisitos en GitHub (los hace Isaías):
   1. El repo es privado: GitHub Pages gratis exige repo público (o GitHub Pro). Revisado: el historial de las tres ramas no contiene claves.
@@ -90,8 +101,10 @@
 5. Debe verse la cámara trasera a pantalla completa y, arriba a la izquierda, el panel de debug con FPS, permisos y precisión del GPS.
 
 ## Problemas abiertos
-- **Coordenadas reales del punto del parque**: el JSON tiene unas provisionales. Isaías debe conseguir la ubicación del punto (o puntos) con el comité del parque.
-- Observación de la prueba: el GPS dio ±54 m en interiores. La geocerca por defecto es de 30 m, así que en el paso 4 habrá que tener en cuenta la precisión (por ejemplo, no despedir al pájaro mientras la precisión sea peor que el radio).
+- **Coordenadas del lugar del piloto**: pasan a enero (T23: reunión con la organización y visita con medición GPS). `parque-el-bosque.json` tiene coordenadas provisionales (centro de Valdivia, no son de la casa de Isaías).
+- **Ajustes de T07 por la actualización del 02-dic** (pendientes): instancia `demo` publicada sin coordenadas, modo `/?i=demo&setup=1` con "Fijar punto aquí", `schemaVersion` e ids estables en el JSON.
+- **Prueba en terreno del paso 4** en iPhone y Android, incluido el arreglo de "Fijar punto aquí" en Android (01-dic).
+- Observación de la prueba: el GPS dio ±54 m en interiores. La geocerca tolera la imprecisión (histéresis y radio ajustado a la precisión al fijar el punto).
 
 ## Historial
 - 2026-11-27 · Claude Code: repo creado; paso 1 (esqueleto, HTTPS local, permisos, cámara de fondo).
@@ -104,3 +117,4 @@
 - 2026-11-27 · Claude Code: paso 4 (JSON de instancia, geocerca con histéresis, llegada y despedida, aviso de distancia, herramientas de debug).
 - 2026-11-27 · Claude Code: flujo de GitHub Actions para publicar en GitHub Pages (decisión de Isaías).
 - 2026-12-01 · Isaías: "Fijar punto aquí" no funcionaba en Android. Claude Code: ahora pide una lectura nueva del GPS, ajusta el radio a la precisión, no recarga la página y avisa en el propio botón (sin `alert()`).
+- 2026-12-02 · Isaías: actualización de alcance (demo en casa, sin base de datos, modo `setup=1`, IA por instancia con Haiku 5.5, métricas anónimas, Azure SWA gratuito, IDs de la Gantt). Claude Code: `CLAUDE.md` y `AVANCES.md` actualizados.

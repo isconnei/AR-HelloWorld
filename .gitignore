@@ -7,3 +7,6 @@ dist/
 
 # Configuración local de Claude Code (servidor de vista previa)
 .claude/
+
+# Instancias locales con coordenadas privadas (nunca subirlas)
+public/instances/*.local.json
