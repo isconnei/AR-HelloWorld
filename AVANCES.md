@@ -23,9 +23,32 @@ Resumen de los cambios de alcance (detalle en `CLAUDE.md`):
 | 2 · T07 | Orientación: cubo de prueba fijo en el mundo con el giroscopio | **Hecho y probado** en iPhone SE: el cubo se queda en su sitio |
 | 3 · T07 | Pájaro procedural + seguimiento en vuelo | **Hecho y probado** en iPhone SE |
 | 4 · T07 | Geocerca con JSON de instancia y modo debug | Hecho, **pendiente de probar en el iPhone** (lógica probada con lecturas simuladas). Falta ajustarlo a la actualización del 02-dic: instancia `demo` sin coordenadas, modo `?setup=1` y `schemaVersion` en el JSON |
+| T05 | Modelo GLB del martín pescador con esqueleto y aleteo (`GltfAvatar`) | Hecho y probado en la vista previa de escritorio, **pendiente de probar en el iPhone** (FPS y valores de `flapSpeed` y `yawOffsetDeg`) |
 | 5 · T10 | Chat con guion (sin IA) | Pendiente |
 | 6 · T06 | Proxy en Azure Functions + Claude Haiku 5.5 (solo instancias con IA), guion de respaldo y métricas anónimas | Pendiente |
 | 7 · T19 | PWA, despliegue en Azure Static Web Apps (plan gratuito) y QR | Pendiente |
+
+## T05 — modelo GLB con esqueleto y aleteo (10-dic)
+- Modelo: `public/avatars/martin-pescador/T05_martin-pescador-aleteo-movil_v2.glb` (0,55 MB, 48.526 triángulos, textura 1024, Draco). Martín pescador grande (*Megaceryle torquata*), modelo de Pedro Pablo Mora. Esqueleto de 11 huesos (`raiz > pecho > cuello > cabeza`, `raiz > cola`, `pecho > ala_brazo > ala_antebrazo > ala_mano` .L/.R); sin huesos de pico, patas ni párpados. Una animación: `aleteo_camara_lenta` (8 s, 2 ciclos de 4 s, en cámara lenta a propósito).
+- **El modelo v1 ("Móvil 1K") no estaba en el repo** ni en la rama: no quedó copia de respaldo. Si Isaías lo tiene, se agrega en la misma carpeta.
+- Decodificador Draco en `public/draco/` (copiado de three 0.170, solo WASM): se sirve desde la propia app, sin CDN, para que funcione sin red cuando esté la PWA.
+- `src/avatar/GltfAvatar.ts`: carga el `.glb` (con Draco), crea un `AnimationMixer` y busca los clips por nombre: `vuelo_aleteo` (o `aleteo_camara_lenta`), `vuelo_planeo`, `llegada`, `saludo`, `hablar`, `pensar`, `parpadeo` y `despedida`. Si un clip no existe, usa el movimiento simulado. Capas: `root` (seguimiento e inclinación en las curvas) > `motion` (vaivén, sacudón al saludar, cabeceo al hablar) > `container` (escala y giro; no se toca el SkinnedMesh) > `offset` (centrado sobre la envolvente del aleteo) > modelo.
+  - **Aleteo:** `timeScale = flapSpeed`, hasta +50 % cuando te persigue y +60 % al saludar.
+  - **Pensar:** ladea el hueso `cabeza` encima del clip. **Hablar:** cabecea la cabeza y un poco el cuerpo (aún no hay pico animado).
+  - **Despedida:** sin clip `despedida`, se aleja planeando si el `.glb` trae `vuelo_planeo`.
+- `src/avatar/createAvatar.ts`: elige el avatar según `avatar.type` de la instancia (`gltf` o `procedural-kingfisher`). Si el `.glb` no carga, usa el procedural. El modelo se descarga mientras se lee la pantalla de inicio.
+- `public/instances/demo.json` (nuevo, `schemaVersion: 1`, **sin coordenadas**): avatar `gltf` con `lengthMeters: 0.3`, `yawOffsetDeg: 45`, `flapSpeed: 3`, `distance: 0.85`. Sin punto fijado, el aviso dice que hay que fijarlo con `?debug=1` → "Fijar punto aquí".
+- Modo `?debug=1` con GLB: deslizadores **Aleteo** (`flapSpeed`, 0,5–8) y **Giro** (`yawOffsetDeg`, −180° a 180°), y una línea en el panel con los valores actuales. No se guardan: hay que anotarlos y pasarlos al JSON.
+- Vista previa de escritorio: `http://localhost:5174/preview.html?i=demo` (además `&yaw=`, `&flap=`, `&size=`, `&still=1`, `&think=1`, `&talk=1`).
+- **PWA:** aún no existe (es el paso 7, T19). Cuando se haga, el precache debe incluir el `.glb`, `public/draco/*` y el JSON de la instancia.
+- Medido en el Mac: el modelo se carga y prepara en ~80 ms. El bundle de JS pasa a 637 kB (166 kB gzip) por `GLTFLoader` y `DRACOLoader`.
+
+## Cómo probar (T05)
+1. Abre en el iPhone `https://isconnei.github.io/AR-HelloWorld/?i=demo&debug=1` (o `https://<IP-del-Mac>:5173/?i=demo&debug=1` con `npm run dev`) y toca "Comenzar".
+2. Toca **Simular dentro** (o **Fijar punto aquí**): el martín pescador llega volando, de tres cuartos, aleteando en bucle.
+3. Mira la primera línea del panel: **FPS 30 o más** (meta en el iPhone SE). La segunda línea dice "Modelo GLB · aleteo ×3.00 · giro 45° · 0.30 m".
+4. Mueve **Aleteo** hasta que el ritmo se vea natural, y **Giro** hasta el ángulo que más te guste. Anota los dos valores.
+5. Gira el teléfono: al perseguirte aletea más rápido; quieto frente a ti vuelve a tu valor. Prueba **Saludar** (sacudón y aleteo rápido), **Hablar** (cabeceo) y **Pensar** (ladea la cabeza).
 
 ## Paso 1 — qué hay
 - `npm run dev` levanta Vite con HTTPS (certificado autofirmado de `@vitejs/plugin-basic-ssl`) y `--host`, para abrirlo desde el iPhone en la misma red.
@@ -104,6 +127,7 @@ Resumen de los cambios de alcance (detalle en `CLAUDE.md`):
 - **Coordenadas del lugar del piloto**: pasan a enero (T23: reunión con la organización y visita con medición GPS). `parque-el-bosque.json` tiene coordenadas provisionales (centro de Valdivia, no son de la casa de Isaías).
 - **Ajustes de T07 por la actualización del 02-dic** (pendientes): instancia `demo` publicada sin coordenadas, modo `/?i=demo&setup=1` con "Fijar punto aquí", `schemaVersion` e ids estables en el JSON.
 - **Prueba en terreno del paso 4** en iPhone y Android, incluido el arreglo de "Fijar punto aquí" en Android (01-dic).
+- **T05:** probar el GLB en el iPhone SE (FPS) y fijar `flapSpeed` y `yawOffsetDeg` en `demo.json`. Falta el modelo v1 "Móvil 1K" como respaldo (no está en el repo). El precache del `.glb` y de `public/draco/` queda para la PWA (T19).
 - Observación de la prueba: el GPS dio ±54 m en interiores. La geocerca tolera la imprecisión (histéresis y radio ajustado a la precisión al fijar el punto).
 
 ## Historial
@@ -118,3 +142,4 @@ Resumen de los cambios de alcance (detalle en `CLAUDE.md`):
 - 2026-11-27 · Claude Code: flujo de GitHub Actions para publicar en GitHub Pages (decisión de Isaías).
 - 2026-12-01 · Isaías: "Fijar punto aquí" no funcionaba en Android. Claude Code: ahora pide una lectura nueva del GPS, ajusta el radio a la precisión, no recarga la página y avisa en el propio botón (sin `alert()`).
 - 2026-12-02 · Isaías: actualización de alcance (demo en casa, sin base de datos, modo `setup=1`, IA por instancia con Haiku 5.5, métricas anónimas, Azure SWA gratuito, IDs de la Gantt). Claude Code: `CLAUDE.md` y `AVANCES.md` actualizados.
+- 2026-12-10 · Claude Code: T05 — `GltfAvatar` con `AnimationMixer` y clips por nombre, modelo `T05_martin-pescador-aleteo-movil_v2.glb` con Draco, instancia `demo` sin coordenadas apuntando al modelo, deslizadores de aleteo y giro en el modo debug. Probado en la vista previa de escritorio.
