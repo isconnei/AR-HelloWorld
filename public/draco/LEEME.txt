@@ -1,0 +1,4 @@
+Decodificador Draco (WASM) copiado de three/examples/jsm/libs/draco/gltf (three 0.170).
+Lo usa GltfAvatar para abrir los .glb comprimidos con Draco. Se sirve desde la propia app
+para que funcione sin red (y sin depender de un CDN) cuando se agregue la PWA (T19).
+Si se actualiza three, vuelve a copiar draco_decoder.wasm y draco_wasm_wrapper.js.
