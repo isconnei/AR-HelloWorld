@@ -1,5 +1,7 @@
 import './style.css';
-import { ProceduralKingfisher } from './avatar/ProceduralKingfisher';
+import type { AvatarBody } from './avatar/AvatarBody';
+import { GltfAvatar } from './avatar/GltfAvatar';
+import { createAvatar } from './avatar/createAvatar';
 import { config, params } from './config';
 import { FlightFollower } from './flight';
 import { Geofence, formatDistance, type FenceState } from './geofence';
@@ -40,6 +42,9 @@ const status = { motion: 'pendiente', camera: 'pendiente', location: 'pendiente'
 // La instancia se descarga mientras la persona lee la pantalla de inicio.
 const instancePromise = loadInstance(config.instance);
 instancePromise.catch(() => undefined); // el error se muestra al tocar "Comenzar"
+// El avatar (y su .glb, si tiene) también se carga desde ya. Si el modelo falla, queda el procedural.
+const avatarPromise = instancePromise.then((instance) => createAvatar(instance.avatar, config.size));
+avatarPromise.catch(() => undefined);
 
 let arScene: ArScene | null = null;
 const orientation = new DeviceOrientationTracker();
@@ -76,8 +81,10 @@ async function runPermissionFlow(motion: Promise<void>): Promise<void> {
   }
 
   let instance: InstanceConfig;
+  let bird: AvatarBody;
   try {
     instance = await instancePromise;
+    bird = await avatarPromise;
   } catch (error) {
     console.warn('[instancia]', error);
     showError({
@@ -89,7 +96,7 @@ async function runPermissionFlow(motion: Promise<void>): Promise<void> {
   }
 
   startScreen.classList.add('hidden');
-  startAr(instance);
+  startAr(instance, bird);
 }
 
 async function attachCamera(stream: MediaStream): Promise<void> {
@@ -100,7 +107,7 @@ async function attachCamera(stream: MediaStream): Promise<void> {
   video.classList.add('visible');
 }
 
-function startAr(instance: InstanceConfig): void {
+function startAr(instance: InstanceConfig, bird: AvatarBody): void {
   const ar = new ArScene(canvas);
   arScene = ar;
   const birdName = instance.avatar.name;
@@ -119,7 +126,6 @@ function startAr(instance: InstanceConfig): void {
   }
 
   // El pájaro: oculto hasta que entras en la geocerca.
-  const bird = new ProceduralKingfisher(config.size ?? instance.avatar.size ?? 1.5);
   bird.root.visible = false;
   ar.scene.add(bird.root);
   const follower = new FlightFollower(bird, ar.camera, {
@@ -163,12 +169,14 @@ function startAr(instance: InstanceConfig): void {
     // Llegada: hace falta una lectura del giroscopio para saber hacia dónde miras.
     if (wantPresent && presence !== 'here' && orientation.hasData) {
       follower.arrive(Math.random() < 0.5 ? -1 : 1);
+      bird.arrive();
       bird.greet();
       bird.root.visible = true;
       presence = 'here';
     } else if (!wantPresent && presence === 'here') {
       bird.greet(); // aletazo de despedida
       follower.leave(Math.random() < 0.5 ? -1 : 1);
+      bird.leave();
       presence = 'leaving';
     }
     if (presence === 'leaving' && (follower.leavingFor ?? 0) > 2.6) {
@@ -187,7 +195,11 @@ function startAr(instance: InstanceConfig): void {
     }
     const reading = geofence.last;
     const error = geofence.lastError;
-    if (!reading) {
+    if (!override && instance.points.length === 0) {
+      // Instancia publicada sin coordenadas (demo): el punto se fija en este teléfono.
+      noticeTitle.textContent = 'Falta fijar el punto de prueba';
+      noticeDetail.textContent = 'Abre el enlace con ?debug=1 y toca «Fijar punto aquí» donde quieras que aparezca el pájaro.';
+    } else if (!reading) {
       noticeTitle.textContent = 'Buscando tu ubicación…';
       noticeDetail.textContent = error
         ? 'No hay señal de GPS. Prueba al aire libre, lejos de edificios altos.'
@@ -205,14 +217,15 @@ function startAr(instance: InstanceConfig): void {
   if (config.debug) {
     document.body.classList.add('debug');
     debugPanel.classList.remove('hidden');
-    ar.onFrame((dt) => updateDebug(dt, geofence, () => override !== null, () => presence));
+    ar.onFrame((dt) => updateDebug(dt, geofence, () => override !== null, () => presence, bird));
     setupDebugActions(bird, geofence, instance.id, setOverride);
+    if (bird instanceof GltfAvatar) setupModelTuning(bird);
   }
 }
 
 /** Botones para probar sin moverse ni chatear (solo con ?debug=1). */
 function setupDebugActions(
-  bird: ProceduralKingfisher,
+  bird: AvatarBody,
   geofence: Geofence,
   instanceId: string,
   setOverride: (point: GeoPoint | null, fix?: GeolocationPosition) => void,
@@ -248,6 +261,28 @@ function setupDebugActions(
         break;
     }
   });
+}
+
+/**
+ * Controles del modelo GLB (solo con ?debug=1): velocidad del aleteo y giro del modelo, para
+ * ajustarlos mirando el iPhone. Los valores no se guardan: anótalos y pásalos al JSON de la instancia.
+ */
+function setupModelTuning(bird: GltfAvatar): void {
+  const panel = document.getElementById('model-tuning')!;
+  panel.classList.remove('hidden');
+  const bind = (id: string, initial: number, apply: (value: number) => void, format: (value: number) => string) => {
+    const input = document.getElementById(id) as HTMLInputElement;
+    const output = document.querySelector(`output[for="${id}"]`) as HTMLOutputElement;
+    input.value = String(initial);
+    output.value = format(initial);
+    input.addEventListener('input', () => {
+      const value = Number(input.value);
+      apply(value);
+      output.value = format(value);
+    });
+  };
+  bind('flap-speed', bird.flapSpeed, (v) => (bird.flapSpeed = v), (v) => v.toFixed(2));
+  bind('yaw-offset', bird.yawOffsetDeg, (v) => (bird.yawOffsetDeg = v), (v) => `${v}°`);
 }
 
 /**
@@ -299,7 +334,7 @@ function flash(button: HTMLButtonElement, text: string): void {
 
 let debugTimer = 0;
 let orientationRate = 0;
-function updateDebug(dt: number, geofence: Geofence, localPoint: () => boolean, presence: () => string): void {
+function updateDebug(dt: number, geofence: Geofence, localPoint: () => boolean, presence: () => string, bird: AvatarBody): void {
   debugTimer += dt;
   if (debugTimer < 0.5 || !arScene) return;
   orientationRate = Math.round(orientation.takeEventCount() / debugTimer);
@@ -309,6 +344,9 @@ function updateDebug(dt: number, geofence: Geofence, localPoint: () => boolean, 
   const fenceState = { searching: 'buscando GPS', outside: 'fuera', inside: 'dentro' }[geofence.current];
   debugPanel.textContent = [
     `FPS ${arScene.fps} · pájaro: ${presence()}`,
+    bird instanceof GltfAvatar
+      ? `Modelo GLB · aleteo ×${bird.flapSpeed.toFixed(2)} · giro ${bird.yawOffsetDeg}° · ${bird.lengthMeters.toFixed(2)} m`
+      : 'Modelo procedural',
     `Movimiento: ${status.motion} · Cámara: ${status.camera} · Ubicación: ${status.location}`,
     orientation.hasData
       ? `Giroscopio ${orientationRate}/s · α ${alpha.toFixed(0)}° β ${beta.toFixed(0)}° γ ${gamma.toFixed(0)}°`

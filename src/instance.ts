@@ -16,18 +16,34 @@ export interface FaqEntry {
   answer: string;
 }
 
+/** Avatar de la instancia. `type` elige la implementación de AvatarBody. */
+export interface AvatarConfig {
+  type: 'procedural-kingfisher' | 'gltf';
+  name: string;
+  species?: string;
+  /** Distancia (m) a la que vuela frente al usuario. */
+  distance?: number;
+  /** procedural-kingfisher: tamaño respecto al real (17 cm). */
+  size?: number;
+  /** gltf: archivo .glb, relativo a public/ (por ejemplo "avatars/martin-pescador/x.glb"). */
+  model?: string;
+  /** gltf: largo de pico a cola, en metros. */
+  lengthMeters?: number;
+  /** gltf: giro del modelo en grados (0 = el pico mira al usuario). */
+  yawOffsetDeg?: number;
+  /** gltf: velocidad del clip de aleteo (timeScale). */
+  flapSpeed?: number;
+}
+
 export interface InstanceConfig {
+  /** Versión del formato de este JSON (para migrar después a PostgreSQL/PostGIS). */
+  schemaVersion?: number;
   id: string;
   placeName: string;
   city?: string;
+  /** Puede venir vacío: la instancia "demo" se publica sin coordenadas y el punto se fija en el teléfono. */
   points: GeoPoint[];
-  avatar: {
-    type: 'procedural-kingfisher';
-    name: string;
-    species?: string;
-    size?: number;
-    distance?: number;
-  };
+  avatar: AvatarConfig;
   /** System prompt de la IA (paso 6). */
   personality: string;
   /** Guion sin conexión (paso 5). */
@@ -46,7 +62,7 @@ export async function loadInstance(id: string): Promise<InstanceConfig> {
   const response = await fetch(`${import.meta.env.BASE_URL}instances/${id}.json`, { cache: 'no-cache' });
   if (!response.ok) throw new Error(`No se encontró la instancia "${id}" (${response.status}).`);
   const data = (await response.json()) as InstanceConfig;
-  if (!Array.isArray(data.points) || data.points.length === 0) throw new Error(`La instancia "${id}" no tiene puntos.`);
+  if (!Array.isArray(data.points)) throw new Error(`La instancia "${id}" no tiene la lista de puntos.`);
   for (const point of data.points) {
     if (!Number.isFinite(point.lat) || !Number.isFinite(point.lon)) throw new Error(`Punto sin coordenadas en "${id}".`);
     point.radius = Number.isFinite(point.radius) && point.radius > 0 ? point.radius : DEFAULT_RADIUS;

@@ -22,6 +22,12 @@ export abstract class AvatarBody {
   /** Gesto de saludo (aleteo más fuerte). */
   abstract greet(): void;
 
+  /** Empieza la llegada (el seguimiento ya lo trae volando desde un lado). */
+  arrive(): void {}
+
+  /** Empieza la despedida (el seguimiento ya lo aleja volando). */
+  leave(): void {}
+
   /** Animación del cuerpo. `time` en segundos. */
   abstract update(dt: number, time: number, motion: FlightMotion): void;
 
