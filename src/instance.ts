@@ -12,8 +12,21 @@ export interface GeoPoint {
 }
 
 export interface FaqEntry {
+  /** Id estable (para métricas y para migrar a tablas en la fase 2). */
+  id: string;
   keywords: string[];
   answer: string;
+  /** Se muestra como pregunta sugerida en el chat (wireframe 05 de T04). */
+  suggested?: boolean;
+  /** Texto del botón de pregunta sugerida. */
+  question?: string;
+}
+
+/** Conversación libre con IA (T06). Sin este bloque, o con enabled false, solo responde el guion. */
+export interface AiConfig {
+  enabled: boolean;
+  /** Preguntas por conversación con IA (por defecto 12); después responde el guion. */
+  maxTurns?: number;
 }
 
 /** Avatar de la instancia. `type` elige la implementación de AvatarBody. */
@@ -36,15 +49,16 @@ export interface AvatarConfig {
 }
 
 export interface InstanceConfig {
-  /** Versión del formato de este JSON (para migrar después a PostgreSQL/PostGIS). */
-  schemaVersion?: number;
+  /** Versión del formato de este JSON (schemas/instance.schema.json; para migrar después a PostgreSQL/PostGIS). */
+  schemaVersion: 1;
   id: string;
   placeName: string;
   city?: string;
   /** Puede venir vacío: la instancia "demo" se publica sin coordenadas y el punto se fija en el teléfono. */
   points: GeoPoint[];
   avatar: AvatarConfig;
-  /** System prompt de la IA (paso 6). */
+  ai?: AiConfig;
+  /** System prompt de la IA (T06): solo lo lee /api/chat, desde su propia copia de la instancia. */
   personality: string;
   /** Guion sin conexión (paso 5). */
   script: {
@@ -62,6 +76,7 @@ export async function loadInstance(id: string): Promise<InstanceConfig> {
   const response = await fetch(`${import.meta.env.BASE_URL}instances/${id}.json`, { cache: 'no-cache' });
   if (!response.ok) throw new Error(`No se encontró la instancia "${id}" (${response.status}).`);
   const data = (await response.json()) as InstanceConfig;
+  if (data.schemaVersion !== 1) throw new Error(`La instancia "${id}" usa un formato no soportado (schemaVersion ${data.schemaVersion}).`);
   if (!Array.isArray(data.points)) throw new Error(`La instancia "${id}" no tiene la lista de puntos.`);
   for (const point of data.points) {
     if (!Number.isFinite(point.lat) || !Number.isFinite(point.lon)) throw new Error(`Punto sin coordenadas en "${id}".`);

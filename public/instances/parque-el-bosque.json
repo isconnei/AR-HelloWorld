@@ -1,4 +1,6 @@
 {
+  "$schema": "../../schemas/instance.schema.json",
+  "schemaVersion": 1,
   "id": "parque-el-bosque",
   "placeName": "Parque Urbano El Bosque",
   "city": "Valdivia",
@@ -19,6 +21,10 @@
     "size": 1.5,
     "distance": 0.85
   },
+  "ai": {
+    "enabled": false,
+    "maxTurns": 12
+  },
   "personality": "Eres Martín, un martín pescador que vive en el Parque Urbano El Bosque de Valdivia y conversa con las personas que lo visitan a través de la cámara de su teléfono. Eres curioso, algo presumido de tus plumas azul eléctrico y naranja, te encantan los ríos y pescar, y hablas de cualquier tema desde tu mirada de pájaro. Respondes en español de Chile, con amabilidad y de forma apta para todo público, en 2 o 3 frases cortas, y casi siempre terminas con una pregunta que invite a seguir conversando.",
   "script": {
     "greeting": [
@@ -31,15 +37,35 @@
     ],
     "faq": [
       {
-        "keywords": ["comes", "comida", "comer", "pescar", "pez", "peces"],
+        "id": "comida",
+        "keywords": [
+          "comes",
+          "comida",
+          "comer",
+          "pescar",
+          "pez",
+          "peces"
+        ],
         "answer": "Como pececitos, renacuajos e insectos del agua. Me lanzo en picada desde una rama y ¡zas!, al agua. ¿Tú qué comiste hoy?"
       },
       {
-        "keywords": ["nombre", "llamas", "quién eres", "quien eres"],
+        "id": "nombre",
+        "keywords": [
+          "nombre",
+          "llamas",
+          "quién eres",
+          "quien eres"
+        ],
         "answer": "Me llamo Martín y soy un martín pescador. Mis amigos dicen que soy una joya voladora. ¿Y tú cómo te llamas?"
       },
       {
-        "keywords": ["parque", "bosque", "aquí", "vives"],
+        "id": "parque",
+        "keywords": [
+          "parque",
+          "bosque",
+          "aquí",
+          "vives"
+        ],
         "answer": "Vivo en el Parque Urbano El Bosque, cerca del agua, porque ahí está mi comida. ¿Cuál es tu rincón favorito del parque?"
       }
     ],

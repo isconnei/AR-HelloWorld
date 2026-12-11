@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/validate-instances.mjs && tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "preview:avatar": "vite --config vite.preview.config.ts"
+    "preview:avatar": "vite --config vite.preview.config.ts",
+    "check:instances": "node scripts/validate-instances.mjs"
   },
   "dependencies": {
     "three": "^0.170.0"
@@ -16,6 +17,7 @@
   "devDependencies": {
     "@types/three": "^0.170.0",
     "@vitejs/plugin-basic-ssl": "^1.2.0",
+    "ajv": "^8.20.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.7"
   }

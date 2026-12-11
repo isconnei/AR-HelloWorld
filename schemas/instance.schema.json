@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://avatares-ar/schemas/instance.schema.json",
+  "title": "Instancia de Avatares AR (schemaVersion 1)",
+  "description": "Un lugar con su avatar: public/instances/<id>.json. Campos planos e ids estables para pasar después a tablas de PostgreSQL/PostGIS (fase 2): instancia → puntos, avatar, guion (saludos, despedidas, preguntas frecuentes, relleno).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "placeName", "points", "avatar", "personality", "script"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/$defs/slug", "description": "Debe ser igual al nombre del archivo (sin .json). Se usa en la URL: ?i=<id>." },
+    "placeName": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "city": { "type": "string", "maxLength": 80 },
+    "points": {
+      "type": "array",
+      "description": "Puntos de geocerca. Vacío en 'demo': el punto se fija en el teléfono (?setup=1). Nunca coordenadas de casas particulares.",
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/point" }
+    },
+    "avatar": { "$ref": "#/$defs/avatar" },
+    "ai": { "$ref": "#/$defs/ai" },
+    "personality": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 4000,
+      "description": "System prompt del avatar. Solo lo usa /api/chat si ai.enabled es true."
+    },
+    "script": { "$ref": "#/$defs/script" }
+  },
+  "$defs": {
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 60 },
+    "line": { "type": "string", "minLength": 1, "maxLength": 400 },
+    "lines": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "$ref": "#/$defs/line" } },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "lat", "lon"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lon": { "type": "number", "minimum": -180, "maximum": 180 },
+        "radius": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000, "default": 30, "description": "Metros." },
+        "pending": { "type": "string", "description": "Si existe, las coordenadas son provisionales y esto explica por qué." }
+      }
+    },
+    "avatar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "name"],
+      "properties": {
+        "type": { "enum": ["procedural-kingfisher", "gltf"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "species": { "type": "string", "maxLength": 80 },
+        "distance": { "type": "number", "minimum": 0.4, "maximum": 3 },
+        "size": { "type": "number", "minimum": 0.5, "maximum": 5 },
+        "model": { "type": "string", "pattern": "^[a-zA-Z0-9_./-]+\\.glb$" },
+        "lengthMeters": { "type": "number", "exclusiveMinimum": 0, "maximum": 3 },
+        "yawOffsetDeg": { "type": "number", "minimum": -180, "maximum": 180 },
+        "flapSpeed": { "type": "number", "minimum": 0.1, "maximum": 10 }
+      },
+      "if": { "properties": { "type": { "const": "gltf" } } },
+      "then": { "required": ["model"] }
+    },
+    "ai": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "description": "Conversación libre con IA (extra por instancia). Sin este bloque, o con enabled false, el avatar responde solo con el guion y la instancia es 100 % estática.",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "maxTurns": { "type": "integer", "minimum": 1, "maximum": 30, "default": 12, "description": "Preguntas por conversación. Después responde el guion." }
+      }
+    },
+    "script": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["greeting", "farewell", "faq", "fallback"],
+      "properties": {
+        "greeting": { "$ref": "#/$defs/lines" },
+        "farewell": { "$ref": "#/$defs/lines" },
+        "fallback": { "$ref": "#/$defs/lines" },
+        "faq": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "keywords", "answer"],
+            "properties": {
+              "id": { "$ref": "#/$defs/slug" },
+              "keywords": { "type": "array", "minItems": 1, "maxItems": 30, "items": { "type": "string", "minLength": 1, "maxLength": 60 } },
+              "answer": { "$ref": "#/$defs/line" },
+              "suggested": { "type": "boolean", "description": "Se muestra como pregunta sugerida en el chat (wireframe 05 de T04)." },
+              "question": { "type": "string", "maxLength": 80, "description": "Texto del botón de pregunta sugerida." }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,4 +1,5 @@
 {
+  "$schema": "../../schemas/instance.schema.json",
   "schemaVersion": 1,
   "id": "demo",
   "placeName": "Punto de prueba",
@@ -14,6 +15,10 @@
     "flapSpeed": 3,
     "distance": 0.85
   },
+  "ai": {
+    "enabled": true,
+    "maxTurns": 12
+  },
   "personality": "Eres Martín, un martín pescador que vive en Valdivia y conversa con las personas a través de la cámara de su teléfono. Eres curioso, algo presumido de tus plumas azules y tu pecho castaño, te encantan los ríos y pescar, y hablas de cualquier tema desde tu mirada de pájaro. Respondes en español de Chile, con amabilidad y de forma apta para todo público, en 2 o 3 frases cortas, y casi siempre terminas con una pregunta que invite a seguir conversando.",
   "script": {
     "greeting": [
@@ -26,11 +31,25 @@
     ],
     "faq": [
       {
-        "keywords": ["comes", "comida", "comer", "pescar", "pez", "peces"],
+        "id": "comida",
+        "keywords": [
+          "comes",
+          "comida",
+          "comer",
+          "pescar",
+          "pez",
+          "peces"
+        ],
         "answer": "Como pececitos, renacuajos e insectos del agua. Me lanzo en picada desde una rama y ¡zas!, al agua. ¿Tú qué comiste hoy?"
       },
       {
-        "keywords": ["nombre", "llamas", "quién eres", "quien eres"],
+        "id": "nombre",
+        "keywords": [
+          "nombre",
+          "llamas",
+          "quién eres",
+          "quien eres"
+        ],
         "answer": "Me llamo Martín y soy un martín pescador. Mis amigos dicen que soy una joya voladora. ¿Y tú cómo te llamas?"
       }
     ],
