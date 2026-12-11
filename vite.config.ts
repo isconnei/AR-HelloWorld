@@ -8,6 +8,10 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    // T06: en desarrollo, /api va a las funciones locales (cd api && npm start, puerto 7071).
+    proxy: {
+      '/api': 'http://localhost:7071',
+    },
   },
   build: {
     target: 'es2020',

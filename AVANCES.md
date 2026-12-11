@@ -25,8 +25,24 @@ Resumen de los cambios de alcance (detalle en `CLAUDE.md`):
 | 4 · T07 | Geocerca con JSON de instancia y modo debug | Hecho, **pendiente de probar en el iPhone** (lógica probada con lecturas simuladas). Falta ajustarlo a la actualización del 02-dic: instancia `demo` sin coordenadas, modo `?setup=1` y `schemaVersion` en el JSON |
 | T05 | Modelo GLB del martín pescador con esqueleto y aleteo (`GltfAvatar`) | Hecho y probado en la vista previa de escritorio, **pendiente de probar en el iPhone** (FPS y valores de `flapSpeed` y `yawOffsetDeg`) |
 | 5 · T10 | Chat con guion (sin IA) | Pendiente |
-| 6 · T06 | Proxy en Azure Functions + Claude Haiku 5.5 (solo instancias con IA), guion de respaldo y métricas anónimas | Pendiente |
+| 6 · T06 | Proxy en Azure Functions + Claude Haiku 5.5 (solo instancias con IA), guion de respaldo y métricas anónimas | **Código hecho y probado con pruebas automáticas** (14/14). Falta: crear los recursos en Azure (Isaías), probar con la clave real y conectar `askAvatar` y las métricas de conversación al chat de la T10 |
 | 7 · T19 | PWA, despliegue en Azure Static Web Apps (plan gratuito) y QR | Pendiente |
+
+## T06 — backend: proxy, métricas y esquema de instancias (10-dic)
+- **Esquema de instancias v1:** `schemas/instance.schema.json` (JSON Schema 2020-12). `schemaVersion: 1` obligatorio; ids estables en puntos y preguntas frecuentes (`script.faq[].id`); bloque nuevo `ai: { enabled, maxTurns }` (sin él, solo guion). Campos opcionales para la T10: `faq[].suggested` y `faq[].question` (preguntas sugeridas del wireframe 05). `npm run check:instances` valida todo `public/instances/` y corre antes de cada build (un JSON roto frena la publicación). `demo` tiene IA activada; `parque-el-bosque`, no.
+- **`api/`** (funciones administradas de Static Web Apps, Node 22 + TypeScript, sin SDKs): `POST /api/chat` y `POST /api/event`. Detalle, variables y cómo probar: `api/README.md`.
+  - La personalidad y el bloque `ai` se leen de una copia de las instancias dentro de `api/` (se genera al compilar): el navegador solo manda el id y el historial.
+  - Límites: 400 caracteres por mensaje, `maxTurns` preguntas por conversación (12 por defecto), 10/min y 150/día por IP (hash con sal en memoria, la IP no se guarda), tope diario global `AI_DAILY_CAP` (3000), 300 tokens por respuesta, 15 s de espera.
+  - System prompt = personalidad + respuestas del guion como datos + reglas fijas (2–3 frases, español de Chile, sin markdown ni emojis, apto para niños, no pedir datos personales, no inventar horarios ni reglas del lugar, honestidad si preguntan en serio si es una IA).
+  - Cualquier error → `{ error, fallback: true }` y el navegador responde con el guion.
+- **Navegador:** `src/api.ts` con `askAvatar(instance, history)` (nunca lanza error; devuelve la respuesta de IA o `{ source: 'guion', reason }`) y `track()` para métricas. Ya se envían `sesion_iniciada` y `pajaro_aparecio`; `conversacion_completada` y `conversacion_abandonada` (con `turnos` y `modo`) se conectan en la T10. `?nometrics=1` apaga las métricas; con `?debug=1` van marcadas como `debug` para filtrarlas. En GitHub Pages no hay `/api`: la primera respuesta 404/405 apaga las métricas de esa visita y el chat usa el guion.
+- `vite.config.ts`: en desarrollo `/api` se reenvía a `localhost:7071`. `public/staticwebapp.config.json`: runtime `node:22`, cabeceras de privacidad y tipos MIME de `.glb` y `.wasm`.
+- **Cambio respecto de la T02:** el plan gratuito de Static Web Apps no admite una Function App propia (Flex Consumption), solo funciones administradas. Se usan esas: mismo costo (US$0) y se publican junto con el sitio.
+
+## Cómo probar (T06)
+1. En el Mac: `cd ~/avatares-webar/api && npm install && npm test` → deben pasar 14 pruebas.
+2. Con la clave real (opcional antes de Azure): seguir "Probar en el Mac" de `api/README.md`.
+3. En Azure (lo hace Isaías, ~30 min): crear el Static Web App (plan Free) conectado a la rama `feature/webar`, con *App location* `/`, *Api location* `api` y *Output location* `dist`; luego agregar `ANTHROPIC_API_KEY` y, si se quiere ver métricas, crear un Application Insights y pegar su connection string en `APPLICATIONINSIGHTS_CONNECTION_STRING`.
 
 ## T05 — modelo GLB con esqueleto y aleteo (10-dic)
 - Modelo: `public/avatars/martin-pescador/T05_martin-pescador-aleteo-movil_v2.glb` (0,55 MB, 48.526 triángulos, textura 1024, Draco). Martín pescador grande (*Megaceryle torquata*), modelo de Pedro Pablo Mora. Esqueleto de 11 huesos (`raiz > pecho > cuello > cabeza`, `raiz > cola`, `pecho > ala_brazo > ala_antebrazo > ala_mano` .L/.R); sin huesos de pico, patas ni párpados. Una animación: `aleteo_camara_lenta` (8 s, 2 ciclos de 4 s, en cámara lenta a propósito).
@@ -143,3 +159,4 @@ Resumen de los cambios de alcance (detalle en `CLAUDE.md`):
 - 2026-12-01 · Isaías: "Fijar punto aquí" no funcionaba en Android. Claude Code: ahora pide una lectura nueva del GPS, ajusta el radio a la precisión, no recarga la página y avisa en el propio botón (sin `alert()`).
 - 2026-12-02 · Isaías: actualización de alcance (demo en casa, sin base de datos, modo `setup=1`, IA por instancia con Haiku 5.5, métricas anónimas, Azure SWA gratuito, IDs de la Gantt). Claude Code: `CLAUDE.md` y `AVANCES.md` actualizados.
 - 2026-12-10 · Claude Code: T05 — `GltfAvatar` con `AnimationMixer` y clips por nombre, modelo `T05_martin-pescador-aleteo-movil_v2.glb` con Draco, instancia `demo` sin coordenadas apuntando al modelo, deslizadores de aleteo y giro en el modo debug. Probado en la vista previa de escritorio.
+- 2026-12-10 · Claude: T06 — esquema JSON de instancias v1 con validación en el build, funciones `/api/chat` (Claude Haiku 5.5 con límites y respaldo de guion) y `/api/event` (métricas anónimas), cliente `src/api.ts`. 14 pruebas automáticas pasan. Falta la parte de Azure y conectarlo al chat de la T10.

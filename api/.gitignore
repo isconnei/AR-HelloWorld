@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# Copia generada de ../public/instances (npm run build): la fuente de verdad está allá.
+instances/
+# Claves locales: nunca al repo.
+local.settings.json

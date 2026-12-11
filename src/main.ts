@@ -2,6 +2,7 @@ import './style.css';
 import type { AvatarBody } from './avatar/AvatarBody';
 import { GltfAvatar } from './avatar/GltfAvatar';
 import { createAvatar } from './avatar/createAvatar';
+import { initMetrics, track } from './api';
 import { config, params } from './config';
 import { FlightFollower } from './flight';
 import { Geofence, formatDistance, type FenceState } from './geofence';
@@ -112,6 +113,10 @@ function startAr(instance: InstanceConfig, bird: AvatarBody): void {
   arScene = ar;
   const birdName = instance.avatar.name;
 
+  // Métricas anónimas (T06): sin IP, sin ubicación y sin texto.
+  initMetrics(instance.id, config.debug);
+  track('sesion_iniciada', { avatar: bird instanceof GltfAvatar ? 'gltf' : 'procedural-kingfisher' });
+
   // La cámara virtual gira con el teléfono.
   orientation.start();
   ar.onFrame((dt) => orientation.apply(ar.camera, dt));
@@ -173,6 +178,7 @@ function startAr(instance: InstanceConfig, bird: AvatarBody): void {
       bird.greet();
       bird.root.visible = true;
       presence = 'here';
+      track('pajaro_aparecio');
     } else if (!wantPresent && presence === 'here') {
       bird.greet(); // aletazo de despedida
       follower.leave(Math.random() < 0.5 ? -1 : 1);

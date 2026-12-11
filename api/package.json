@@ -1,0 +1,23 @@
+{
+  "name": "avatares-webar-api",
+  "private": true,
+  "version": "0.1.0",
+  "description": "T06 · Funciones administradas de Azure Static Web Apps: /api/chat (proxy a Claude) y /api/event (métricas anónimas).",
+  "main": "dist/src/functions/*.js",
+  "scripts": {
+    "prebuild": "node scripts/copy-instances.mjs",
+    "build": "tsc",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "start": "npm run build && func start"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}

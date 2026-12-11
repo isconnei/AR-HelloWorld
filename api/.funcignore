@@ -1,0 +1,6 @@
+*.ts
+!dist/**
+test/
+scripts/
+local.settings*.json
+tsconfig.json
