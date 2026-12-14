@@ -287,7 +287,8 @@ function setupModelTuning(bird: GltfAvatar): void {
       output.value = format(value);
     });
   };
-  bind('flap-speed', bird.flapSpeed, (v) => (bird.flapSpeed = v), (v) => v.toFixed(2));
+  if (bird.hasFlapClip) bind('flap-speed', bird.flapSpeed, (v) => (bird.flapSpeed = v), (v) => v.toFixed(2));
+  else document.getElementById('flap-speed')!.closest('label')!.classList.add('hidden'); // modelo sin aleteo
   bind('yaw-offset', bird.yawOffsetDeg, (v) => (bird.yawOffsetDeg = v), (v) => `${v}°`);
 }
 
@@ -351,7 +352,7 @@ function updateDebug(dt: number, geofence: Geofence, localPoint: () => boolean, 
   debugPanel.textContent = [
     `FPS ${arScene.fps} · pájaro: ${presence()}`,
     bird instanceof GltfAvatar
-      ? `Modelo GLB · aleteo ×${bird.flapSpeed.toFixed(2)} · giro ${bird.yawOffsetDeg}° · ${bird.lengthMeters.toFixed(2)} m`
+      ? `Modelo GLB · ${bird.hasFlapClip ? `aleteo ×${bird.flapSpeed.toFixed(2)}` : 'sin animación'} · giro ${bird.yawOffsetDeg}° · ${bird.lengthMeters.toFixed(2)} m`
       : 'Modelo procedural',
     `Movimiento: ${status.motion} · Cámara: ${status.camera} · Ubicación: ${status.location}`,
     orientation.hasData

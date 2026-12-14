@@ -23,7 +23,7 @@ Resumen de los cambios de alcance (detalle en `CLAUDE.md`):
 | 2 · T07 | Orientación: cubo de prueba fijo en el mundo con el giroscopio | **Hecho y probado** en iPhone SE: el cubo se queda en su sitio |
 | 3 · T07 | Pájaro procedural + seguimiento en vuelo | **Hecho y probado** en iPhone SE |
 | 4 · T07 | Geocerca con JSON de instancia y modo debug | Hecho, **pendiente de probar en el iPhone** (lógica probada con lecturas simuladas). Falta ajustarlo a la actualización del 02-dic: instancia `demo` sin coordenadas, modo `?setup=1` y `schemaVersion` en el JSON |
-| T05 | Modelo GLB del martín pescador con esqueleto y aleteo (`GltfAvatar`) | Hecho y probado en la vista previa de escritorio, **pendiente de probar en el iPhone** (FPS y valores de `flapSpeed` y `yawOffsetDeg`) |
+| T05 | Modelo GLB del martín pescador (`GltfAvatar`): v2 con esqueleto y aleteo, v3 liviano rígido (el que usa `demo` desde el 14-dic) | Hecho y probado en la vista previa de escritorio, **pendiente de probar en el iPhone** (FPS, giro y tamaño del v3) |
 | 5 · T10 | Chat con guion (sin IA) | Pendiente |
 | 6 · T06 | Proxy en Azure Functions + Claude Haiku 5.5 (solo instancias con IA), guion de respaldo y métricas anónimas | **Código hecho y probado con pruebas automáticas** (14/14). Falta: crear los recursos en Azure (Isaías), probar con la clave real y conectar `askAvatar` y las métricas de conversación al chat de la T10 |
 | 7 · T19 | PWA, despliegue en Azure Static Web Apps (plan gratuito) y QR | Pendiente |
@@ -58,6 +58,12 @@ Resumen de los cambios de alcance (detalle en `CLAUDE.md`):
 - Vista previa de escritorio: `http://localhost:5174/preview.html?i=demo` (además `&yaw=`, `&flap=`, `&size=`, `&still=1`, `&think=1`, `&talk=1`).
 - **PWA:** aún no existe (es el paso 7, T19). Cuando se haga, el precache debe incluir el `.glb`, `public/draco/*` y el JSON de la instancia.
 - Medido en el Mac: el modelo se carga y prepara en ~80 ms. El bundle de JS pasa a 637 kB (166 kB gzip) por `GLTFLoader` y `DRACOLoader`.
+
+## T05 — modelo liviano v3 sin animación (14-dic)
+- Modelo: `public/models/T05_martin-pescador-liviano_v3.glb`. Malla rígida: sin esqueleto ni animaciones, alas extendidas en planeo. Medido en el archivo: **2,2 MB, sin Draco**, 24.334 triángulos y texturas de color 2048, normales 1024 y rugosidad 512 (el encargo decía 1,4 MB, Draco y textura 1024).
+- `demo.json` apunta al v3 con `yawOffsetDeg: 20` (de frente al usuario, con el pico apenas de perfil; con 0° el pico apunta a la cámara y no se ve) y `lengthMeters: 0.3`. El v2 sigue en el repo.
+- **Volver al v2:** en `public/instances/demo.json`, `"model": "avatars/martin-pescador/T05_martin-pescador-aleteo-movil_v2.glb"` y `"yawOffsetDeg": 45`.
+- `GltfAvatar` sin clips: no falla. Se mueve el cuerpo entero (vaivén vertical y leve balanceo de alas y cabeceo), sin aleteo. Al pensar, como no hay hueso `cabeza`, se ladea el cuerpo; al hablar, cabecea el cuerpo. En el modo debug se oculta el deslizador de aleteo y el panel dice "sin animación".
 
 ## Cómo probar (T05)
 1. Abre en el iPhone `https://isconnei.github.io/AR-HelloWorld/?i=demo&debug=1` (o `https://<IP-del-Mac>:5173/?i=demo&debug=1` con `npm run dev`) y toca "Comenzar".
@@ -143,7 +149,7 @@ Resumen de los cambios de alcance (detalle en `CLAUDE.md`):
 - **Coordenadas del lugar del piloto**: pasan a enero (T23: reunión con la organización y visita con medición GPS). `parque-el-bosque.json` tiene coordenadas provisionales (centro de Valdivia, no son de la casa de Isaías).
 - **Ajustes de T07 por la actualización del 02-dic** (pendientes): instancia `demo` publicada sin coordenadas, modo `/?i=demo&setup=1` con "Fijar punto aquí", `schemaVersion` e ids estables en el JSON.
 - **Prueba en terreno del paso 4** en iPhone y Android, incluido el arreglo de "Fijar punto aquí" en Android (01-dic).
-- **T05:** probar el GLB en el iPhone SE (FPS) y fijar `flapSpeed` y `yawOffsetDeg` en `demo.json`. Falta el modelo v1 "Móvil 1K" como respaldo (no está en el repo). El precache del `.glb` y de `public/draco/` queda para la PWA (T19).
+- **T05:** probar el v3 en el iPhone SE (FPS, giro, tamaño) y decidir entre v2 y v3. El v3 pesa 2,2 MB sin Draco y con textura de color de 2048: se puede comprimir si hace falta. Falta el modelo v1 "Móvil 1K" como respaldo (no está en el repo). El precache del `.glb` y de `public/draco/` queda para la PWA (T19).
 - Observación de la prueba: el GPS dio ±54 m en interiores. La geocerca tolera la imprecisión (histéresis y radio ajustado a la precisión al fijar el punto).
 
 ## Historial
@@ -160,3 +166,4 @@ Resumen de los cambios de alcance (detalle en `CLAUDE.md`):
 - 2026-12-02 · Isaías: actualización de alcance (demo en casa, sin base de datos, modo `setup=1`, IA por instancia con Haiku 5.5, métricas anónimas, Azure SWA gratuito, IDs de la Gantt). Claude Code: `CLAUDE.md` y `AVANCES.md` actualizados.
 - 2026-12-10 · Claude Code: T05 — `GltfAvatar` con `AnimationMixer` y clips por nombre, modelo `T05_martin-pescador-aleteo-movil_v2.glb` con Draco, instancia `demo` sin coordenadas apuntando al modelo, deslizadores de aleteo y giro en el modo debug. Probado en la vista previa de escritorio.
 - 2026-12-10 · Claude: T06 — esquema JSON de instancias v1 con validación en el build, funciones `/api/chat` (Claude Haiku 5.5 con límites y respaldo de guion) y `/api/event` (métricas anónimas), cliente `src/api.ts`. 14 pruebas automáticas pasan. Falta la parte de Azure y conectarlo al chat de la T10.
+- 2026-12-14 · Claude Code: T05 — modelo liviano v3 (rígido, sin animación) en `public/models/`; `demo` lo usa con giro 20°. `GltfAvatar` funciona sin clips con vaivén y balanceo del cuerpo. El v2 queda en el repo.

@@ -163,6 +163,11 @@ export class GltfAvatar extends AvatarBody {
     this.container.scale.setScalar(value / this.modelLength);
   }
 
+  /** true si el .glb trae un clip de aleteo (los modelos rígidos, como el v3, no traen ninguno). */
+  get hasFlapClip(): boolean {
+    return this.actions.has('flap');
+  }
+
   /** Qué clips del .glb se están usando (para el panel debug). */
   get usedClips(): string {
     return [...this.actions].map(([role, action]) => `${role}=${action.getClip().name}`).join(', ') || 'ninguno';
@@ -251,11 +256,20 @@ export class GltfAvatar extends AvatarBody {
 
   /** Vaivén vertical y sacudón del saludo, sobre el cuerpo entero. */
   private updateBody(time: number, greet: number): void {
-    this.motion.position.y = 0.012 * Math.sin(time * 1.3) + 0.015 * greet * Math.abs(Math.sin(time * 9));
+    // Modelo rígido (sin clips ni huesos, como el v3): que se note vivo moviendo el cuerpo entero,
+    // con un vaivén vertical más marcado y un leve balanceo de alas y cabeceo, sin aleteo.
+    const rigid = !this.hasFlapClip;
+    const bob = rigid ? 0.018 * Math.sin(time * 1.6) + 0.006 * Math.sin(time * 3.7) : 0.012 * Math.sin(time * 1.3);
+    this.motion.position.y = bob + 0.015 * greet * Math.abs(Math.sin(time * 9));
+    const sway = rigid ? 5 * DEG * Math.sin(time * 1.1) + 2 * DEG * Math.sin(time * 2.3 + 1) : 0;
+    const pitch = rigid ? 3 * DEG * Math.sin(time * 1.6 + 0.8) : 0;
     const shake = 10 * DEG * greet * Math.sin(time * 14);
-    // Cabeceo del cuerpo al hablar (si no hay clip "hablar").
-    const talkNod = this.actions.has('talk') ? 0 : 3 * DEG * this.talkBlend * Math.sin(time * 7);
-    this.motion.rotation.set(talkNod, 0, shake);
+
+    // Cabeceo del cuerpo al hablar (si no hay clip "hablar"); más marcado si no hay hueso de cabeza.
+    const talkNod = this.actions.has('talk') ? 0 : (this.head ? 3 : 6) * DEG * this.talkBlend * Math.sin(time * 7);
+    // Sin hueso "cabeza" ni clip "pensar", al pensar se ladea el cuerpo entero.
+    const think = this.head || this.actions.has('think') ? 0 : this.thinkBlend;
+    this.motion.rotation.set(talkNod + pitch - 6 * DEG * think, 12 * DEG * think, sway + shake + 14 * DEG * think, 'YXZ');
   }
 
   /** Cabeza encima del clip: ladeo al pensar y cabeceo al hablar, en ejes del avatar. */

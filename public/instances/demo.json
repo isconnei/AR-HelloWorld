@@ -9,9 +9,9 @@
     "type": "gltf",
     "name": "Martín",
     "species": "martín pescador",
-    "model": "avatars/martin-pescador/T05_martin-pescador-aleteo-movil_v2.glb",
+    "model": "models/T05_martin-pescador-liviano_v3.glb",
     "lengthMeters": 0.3,
-    "yawOffsetDeg": 45,
+    "yawOffsetDeg": 20,
     "flapSpeed": 3,
     "distance": 0.85
   },
